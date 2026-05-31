@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Лабораторна 4 - БД Інтернет-магазину</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f6f9;
+            margin: 0;
+            padding: 20px;
+            color: #333;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        h1, h2, h3 {
+            color: #2c3e50;
+        }
+        .header {
+            background: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        @media (max-width: 768px) { .grid { grid-template-columns: 1fr; } }
+        
+        .card {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            margin-bottom: 20px;
+        }
+        .form-group {
+            margin-bottom: 12px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+            font-size: 14px;
+        }
+        input, select, textarea {
+            width: 100%;
+            padding: 8px;
+            box-sizing: border-box;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+        button {
+            background-color: #3498db;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.2s;
+        }
+        button:hover { background-color: #2980b9; }
+        button.btn-danger { background-color: #e74c3c; }
+        button.btn-danger:hover { background-color: #c0392b; }
+        button.btn-success { background-color: #2ecc71; }
+        button.btn-success:hover { background-color: #27ae60; }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+            font-size: 14px;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 10px;
+            text-align: left;
+        }
+        th { background-color: #f8f9fa; }
+        .relations {
+            background: #e8f4fd;
+            padding: 15px;
+            border-left: 5px solid #3498db;
+            border-radius: 4px;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h1>Лабораторна робота №4. База даних інтернет-магазину</h1>
+        <div class="relations">
+            <strong>Реалізовані зв'язки:</strong><br>
+            • Категорії → Товари (Один-до-багатьох)<br>
+            • Користувачі → Замовлення (Один-до-багатьох)<br>
+            • Товари & Користувачі → Відгуки (Один-до-багатьох)<br>
+            • Замовлення ↔ Товари (Багато-до-багатьох через таблицю деталей замовлення)
+        </div>
+    </div>
+
+    <div class="grid">
+        <div class="card">
+            <h2>1. Категорії та Товари</h2>
+            <div style="display: flex; gap: 10px; margin-bottom: 15px;">
+                <div style="flex: 1;">
+                    <label>Нова категорія</label>
+                    <input type="text" id="catName" placeholder="Наприклад: Гаджети">
+                </div>
+                <button style="align-self: flex-end;" onclick="db.category.create()">Додати</button>
+            </div>
+            <hr>
+            <h3>Додати Товар</h3>
+            <div class="form-group">
+                <label>Назва товару</label>
+                <input type="text" id="prodTitle" placeholder="iPhone 15">
+            </div>
+            <div class="form-group">
+                <label>Ціна (грн)</label>
+                <input type="number" id="prodPrice" placeholder="42000">
+            </div>
+            <div class="form-group">
+                <label>Категорія</label>
+                <select id="prodCatSelect"><option value="">-- Оберіть --</option></select>
+            </div>
+            <button onclick="db.product.create()" class="btn-success">Додати товар</button>
+        </div>
+
+        <div class="card">
+            <h2>2. Користувачі та Відгуки</h2>
+            <div class="form-group">
+                <label>Ім'я користувача</label>
+                <input type="text" id="userUsername" placeholder="Іван">
+            </div>
+            <div class="form-group">
+                <label>Email</label>
+                <input type="email" id="userEmail" placeholder="ivan@gmail.com">
+            </div>
+            <button onclick="db.user.create()">Створити користувача</button>
+            <hr>
+            <h3>Залишити відгук</h3>
+            <div class="form-group">
+                <label>Хто пише</label>
+                <select id="reviewUserSelect"></select>
+            </div>
+            <div class="form-group">
+                <label>На який товар</label>
+                <select id="reviewProdSelect"></select>
+            </div>
+            <div class="form-group">
+                <label>Оцінка (1-5)</label>
+                <input type="number" id="reviewRating" min="1" max="5" value="5">
+            </div>
+            <div class="form-group">
+                <label>Коментар</label>
+                <input type="text" id="reviewComment" placeholder="Все супер!">
+            </div>
+            <button onclick="db.review.create()" class="btn-success">Опублікувати відгук</button>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>3. Оформлення Замовлення (Зв'язок Багато-до-багатьох)</h2>
+        <div class="grid" style="grid-template-columns: 1fr 2fr;">
+            <div>
+                <div class="form-group">
+                    <label>Покупець</label>
+                    <select id="orderUserSelect"></select>
+                </div>
+                <div class="form-group">
+                    <label>Оберіть товари (можна клікати кілька разів)</label>
+                    <select id="orderProdSelect"></select>
+                </div>
+                <button onclick="orderCart.addItem()" style="margin-bottom: 10px;">Додати у чек</button>
+                <div id="cartStatus" style="font-size:12px; color: green; font-weight: bold;"></div>
+            </div>
+            <div>
+                <label>Поточний список у кошику:</label>
+                <div id="cartList" style="background:#f8f9fa; padding:10px; border-radius:4px; min-height: 40px; margin-bottom: 10px;">Кошик порожній</div>
+                <button onclick="db.order.create()" class="btn-success">Оформити замовлення</button>
+            </div>
+        </div>
+    </div>
+
+    <h2><span style="color:#e74c3c;">🛢️</span> Поточний стан бази даних (Реальний час)</h2>
+
+    <div class="card">
+        <h3>Таблиця: Категорії (Categories)</h3>
+        <table id="tableCategories"><thead><tr><th>ID</th><th>Назва</th><th>Дії</th></tr></thead><tbody></tbody></table>
+    </div>
+
+    <div class="card">
+        <h3>Таблиця: Товари (Products) <small style="font-weight:normal; color:#7f8c8d;">(Зв'язок 1:N з Категоріями)</small></h3>
+        <table id="tableProducts"><thead><tr><th>ID</th><th>Назва</th><th>Ціна (грн)</th><th>ID Категорії</th><th>Дії</th></tr></thead><tbody></tbody></table>
+    </div>
+
+    <div class="card">
+        <h3>Таблиця: Користувачі (Users)</h3>
+        <table id="tableUsers"><thead><tr><th>ID</th><th>Ім'я</th><th>Email</th><th>Дії</th></tr></thead><tbody></tbody></table>
+    </div>
+
+    <div class="card">
+        <h3>Таблиця: Відгуки (Reviews) <small style="font-weight:normal; color:#7f8c8d;">(Зв'язки 1:N з Users та Products)</small></h3>
+        <table id="tableReviews"><thead><tr><th>ID</th><th>Рейтинг</th><th>Коментар</th><th>ID Юзера</th><th>ID Товару</th><th>Дії</th></tr></thead><tbody></tbody></table>
+    </div>
+
+    <div class="card">
+        <h3>Таблиця: Замовлення (Orders + Зв'язок через OrderItems М:N)</h3>
+        <table id="tableOrders"><thead><tr><th>ID Замовлення</th><th>Покупець</th><th>Товари (К-сть)</th><th>Статус</th><th>Дії</th></tr></thead><tbody></tbody></table>
+    </div>
+</div>
+
+<script>
+
+let tables = {
+    categories: [{id: 1, name: 'Електроніка'}, {id: 2, name: 'Книги'}],
+    products: [
+        {id: 1, title: 'Смартфон M1', price: 15000, categoryId: 1},
+        {id: 2, title: 'Ноутбук Pro', price: 45000, categoryId: 1},
+        {id: 3, title: 'Чистий Код (Роберт Мартін)', price: 650, categoryId: 2}
+    ],
+    users: [{id: 1, username: 'Олександр', email: 'alex@mail.com'}, {id: 2, username: 'Марія', email: 'maria@mail.com'}],
+    reviews: [{id: 1, rating: 5, comment: 'Супер телефон!', userId: 1, productId: 1}],
+    orders: [], 
+    orderItems: [] 
+};
+
+let currentIds = { categories: 3, products: 4, users: 3, reviews: 2, orders: 1, orderItems: 1 };
+let orderCart = { userId: null, items: [] };
+
+const db = {
+    category: {
+        create: () => {
+            const name = document.getElementById('catName').value.trim();
+            if(!name) return alert('Введіть назву категорії');
+            tables.categories.push({ id: currentIds.categories++, name });
+            document.getElementById('catName').value = '';
+            renderAll();
+        },
+        update: (id) => {
+            const newName = prompt("Введіть нову назву категорії:");
+            if (!newName) return;
+            const cat = tables.categories.find(c => c.id === id);
+            if(cat) cat.name = newName;
+            renderAll();
+        },
+        delete: (id) => {
+            tables.categories = tables.categories.filter(c => c.id !== id);
+            tables.products = tables.products.filter(p => p.categoryId !== id);
+            renderAll();
+        }
+    },
+    product: {
+        create: () => {
+            const title = document.getElementById('prodTitle').value.trim();
+            const price = parseFloat(document.getElementById('prodPrice').value);
+            const categoryId = parseInt(document.getElementById('prodCatSelect').value);
+            if(!title || isNaN(price) || !categoryId) return alert('Заповніть всі поля товару');
+            
+            tables.products.push({ id: currentIds.products++, title, price, categoryId });
+            document.getElementById('prodTitle').value = '';
+            document.getElementById('prodPrice').value = '';
+            renderAll();
+        },
+        update: (id) => {
+            const prod = tables.products.find(p => p.id === id);
+            if(!prod) return;
+            const newTitle = prompt("Нова назва товару:", prod.title);
+            const newPrice = prompt("Нова ціна товару:", prod.price);
+            if(newTitle) prod.title = newTitle;
+            if(newPrice) prod.price = parseFloat(newPrice);
+            renderAll();
+        },
+        delete: (id) => {
+            tables.products = tables.products.filter(p => p.id !== id);
+            renderAll();
+        }
+    },
+    user: {
+        create: () => {
+            const username = document.getElementById('userUsername').value.trim();
+            const email = document.getElementById('userEmail').value.trim();
+            if(!username || !email) return alert('Заповніть дані користувача');
+            tables.users.push({ id: currentIds.users++, username, email });
+            document.getElementById('userUsername').value = '';
+            document.getElementById('userEmail').value = '';
+            renderAll();
+        },
+        update: (id) => {
+            const user = tables.users.find(u => u.id === id);
+            if(!user) return;
+            const name = prompt("Нове ім'я:", user.username);
+            const email = prompt("Новий Email:", user.email);
+            if(name) user.username = name;
+            if(email) user.email = email;
+            renderAll();
+        },
+        delete: (id) => {
+            tables.users = tables.users.filter(u => u.id !== id);
+            renderAll();
+        }
+    },
+    review: {
+        create: () => {
+            const userId = parseInt(document.getElementById('reviewUserSelect').value);
+            const productId = parseInt(document.getElementById('reviewProdSelect').value);
+            const rating = parseInt(document.getElementById('reviewRating').value);
+            const comment = document.getElementById('reviewComment').value.trim();
+            if(!userId || !productId || isNaN(rating)) return alert('Оберіть користувача та товар');
+            
+            tables.reviews.push({ id: currentIds.reviews++, rating, comment, userId, productId });
+            document.getElementById('reviewComment').value = '';
+            renderAll();
+        },
+        delete: (id) => {
+            tables.reviews = tables.reviews.filter(r => r.id !== id);
+            renderAll();
+        }
+    },
+    order: {
+        create: () => {
+            const userId = parseInt(document.getElementById('orderUserSelect').value);
+            if(!userId) return alert('Оберіть користувача для замовлення');
+            if(orderCart.items.length === 0) return alert('Кошик порожній! Спочатку додайте товари у чек');
+            
+            const orderId = currentIds.orders++;
+            tables.orders.push({ id: orderId, userId, status: 'В обробці' });
+            
+            orderCart.items.forEach(item => {
+                tables.orderItems.push({
+                    id: currentIds.orderItems++,
+                    orderId: orderId,
+                    productId: item.id,
+                    quantity: item.qty
+                });
+            });
+            
+            orderCart.items = [];
+            document.getElementById('cartList').innerText = 'Кошик порожній';
+            renderAll();
+            alert('Замовлення успішно створено та зв\'язано з товарами!');
+        },
+        updateStatus: (id) => {
+            const order = tables.orders.find(o => o.id === id);
+            if(order) {
+                order.status = order.status === 'В обробці' ? 'Доставлено' : 'В обробці';
+                renderAll();
+            }
+        },
+        delete: (id) => {
+            tables.orders = tables.orders.filter(o => o.id !== id);
+            tables.orderItems = tables.orderItems.filter(oi => oi.orderId !== id); 
+            renderAll();
+        }
+    }
+};
+orderCart.addItem = () => {
+    const pId = parseInt(document.getElementById('orderProdSelect').value);
+    if(!pId) return alert('Немає товарів для додавання');
+    const prod = tables.products.find(p => p.id === pId);
+    
+    const existing = orderCart.items.find(i => i.id === pId);
+    if(existing) { existing.qty++; } else { orderCart.items.push({ id: pId, title: prod.title, qty: 1 }); }
+    
+    document.getElementById('cartStatus').innerText = `Додано: ${prod.title}!`;
+    setTimeout(() => { document.getElementById('cartStatus').innerText = ''; }, 1500);
+    
+    document.getElementById('cartList').innerHTML = orderCart.items.map(i => `<b>${i.title}</b> (x${i.qty})`).join(', ');
+};
+function renderAll() {
+    updateSelects();
+
+    const catBody = document.querySelector('#tableCategories tbody');
+    catBody.innerHTML = tables.categories.map(c => `
+        <tr>
+            <td>${c.id}</td>
+            <td><b>${c.name}</b></td>
+            <td>
+                <button onclick="db.category.update(${c.id})">Змінити</button>
+                <button class="btn-danger" onclick="db.category.delete(${c.id})">Видалити</button>
+            </td>
+        </tr>
+    `).join('');
+
+    const prodBody = document.querySelector('#tableProducts tbody');
+    prodBody.innerHTML = tables.products.map(p => `
+        <tr>
+            <td>${p.id}</td>
+            <td>${p.title}</td>
+            <td>${p.price} грн</td>
+            <td><mark>ID: ${p.categoryId}</mark> (${(tables.categories.find(c=>c.id===p.categoryId)||{name:'Невідома'}).name})</td>
+            <td>
+                <button onclick="db.product.update(${p.id})">Змінити</button>
+                <button class="btn-danger" onclick="db.product.delete(${p.id})">Видалити</button>
+            </td>
+        </tr>
+    `).join('');
+
+    const userBody = document.querySelector('#tableUsers tbody');
+    userBody.innerHTML = tables.users.map(u => `
+        <tr>
+            <td>${u.id}</td>
+            <td><b>${u.username}</b></td>
+            <td>${u.email}</td>
+            <td>
+                <button onclick="db.user.update(${u.id})">Змінити</button>
+                <button class="btn-danger" onclick="db.user.delete(${u.id})">Видалити</button>
+            </td>
+        </tr>
+    `).join('');
+
+    const reviewBody = document.querySelector('#tableReviews tbody');
+    reviewBody.innerHTML = tables.reviews.map(r => {
+        const u = tables.users.find(user => user.id === r.userId) || {username: 'Видалений користувач'};
+        const p = tables.products.find(prod => prod.id === r.productId) || {title: 'Видалений товар'};
+        return `
+            <tr>
+                <td>${r.id}</td>
+                <td>${'⭐'.repeat(r.rating)}</td>
+                <td><i>"${r.comment}"</i></td>
+                <td>ID: ${r.userId} (${u.username})</td>
+                <td>ID: ${r.productId} (${p.title})</td>
+                <td><button class="btn-danger" onclick="db.review.delete(${r.id})">Видалити</button></td>
+            </tr>
+        `;
+    }).join('');
+    const orderBody = document.querySelector('#tableOrders tbody');
+    orderBody.innerHTML = tables.orders.map(o => {
+        const user = tables.users.find(u => u.id === o.userId) || {username: 'Невідомий'};
+        
+        const items = tables.orderItems
+            .filter(oi => oi.orderId === o.id)
+            .map(oi => {
+                const p = tables.products.find(prod => prod.id === oi.productId) || {title: 'Видалений товар'};
+                return `${p.title} (x${oi.quantity})`;
+            }).join(', ');
+
+        return `
+            <tr>
+                <td>Замовлення №${o.id}</td>
+                <td><b>${user.username}</b> (ID: ${o.userId})</td>
+                <td><span style="color:#2980b9; font-weight:bold;">[ ${items || 'Немає товарів'} ]</span></td>
+                <td><span style="padding:3px 8px; background:#ffeaa7; border-radius:4px;">${o.status}</span></td>
+                <td>
+                    <button onclick="db.order.updateStatus(${o.id})">Змінити статус</button>
+                    <button class="btn-danger" onclick="db.order.delete(${o.id})">Видалити</button>
+                </td>
+            </tr>
+        `;
+    }).join('');
+}
+
+function updateSelects() {
+    const catSelect = document.getElementById('prodCatSelect');
+    catSelect.innerHTML = tables.categories.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+
+    const uSelect1 = document.getElementById('reviewUserSelect');
+    const uSelect2 = document.getElementById('orderUserSelect');
+    const userOptions = tables.users.map(u => `<option value="${u.id}">${u.username}</option>`).join('');
+    uSelect1.innerHTML = userOptions;
+    uSelect2.innerHTML = userOptions;
+
+    const pSelect1 = document.getElementById('reviewProdSelect');
+    const pSelect2 = document.getElementById('orderProdSelect');
+    const prodOptions = tables.products.map(p => `<option value="${p.id}">${p.title} (${p.price} грн)</option>`).join('');
+    pSelect1.innerHTML = prodOptions;
+    pSelect2.innerHTML = prodOptions;
+}
+renderAll();
+</script>
+
+</body>
+</html>
